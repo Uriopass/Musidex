@@ -81,8 +81,8 @@ android {
         applicationId "com.musidex"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 8010
-        versionName "1.13"
+        versionCode 8011
+        versionName "1.14"
     }
     signingConfigs {
         debug {
