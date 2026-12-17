@@ -4,7 +4,7 @@ use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 
 use nanoserde::{DeJson, DeJsonErr, DeJsonState, SerJson, SerJsonState};
-use rusqlite::types::ToSqlOutput;
+use rusqlite::types::Assign;
 use rusqlite::{Row, ToSql};
 use std::str::Chars;
 
@@ -71,12 +71,12 @@ impl Hash for Vector {
 }
 
 impl ToSql for Vector {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+    fn to_sql(&self, a: Assign) -> rusqlite::Result<()> {
         let mut v = Vec::with_capacity(self.0.len() * 4);
         for f in &self.0 {
             v.extend_from_slice(&f.to_ne_bytes());
         }
-        Ok(ToSqlOutput::Owned(rusqlite::types::Value::Blob(v)))
+        v.into_sql(a)
     }
 }
 
@@ -126,11 +126,11 @@ macro_rules! tag_key {
         }
 
         impl ToSql for TagKey {
-            fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+            fn to_sql(&self, a: Assign) -> rusqlite::Result<()> {
                 match self {
-                    $(TagKey::$key => ($name).to_sql(),)+
-                    $(TagKey::$nest_key(s) => Ok(ToSqlOutput::Owned(rusqlite::types::Value::Text(format!(concat!($nest_name, ":{}"), s)))),)+
-                    TagKey::Other(s) => s.to_sql(),
+                    $(TagKey::$key => ($name).to_sql(a),)+
+                    $(TagKey::$nest_key(s) => format!(concat!($nest_name, ":{}"), s).into_sql(a),)+
+                    TagKey::Other(s) => s.to_sql(a),
                 }
             }
        }

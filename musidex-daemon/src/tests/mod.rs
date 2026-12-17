@@ -10,6 +10,7 @@ mod tags;
 mod user;
 mod worker_embedding_dimreduce;
 mod worker_neural_embed;
+mod utils;
 mod worker_thumbnail_resize;
 
 async fn mk_db() -> anyhow::Result<Db> {

@@ -54,7 +54,7 @@ async fn start() -> anyhow::Result<()> {
     router
         .state(db)
         .state(sub)
-        .get("/api/restart_server", move |_| {
+        .post("/api/restart_server", move |_| {
             std::process::exit(77);
             #[allow(unreachable_code)]
             async {

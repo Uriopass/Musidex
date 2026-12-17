@@ -1,21 +1,28 @@
 use crate::domain::entity::TagKey::{LocalM4A, LocalMP3, LocalOGG, LocalWEBM};
 use crate::domain::entity::{MusicID, Tag};
 use crate::infrastructure::db::Client;
-use crate::utils::get_file_range;
+use crate::utils::{get_file_range, safe_join};
 use anyhow::{Context, Result};
 use hyper::http::HeaderValue;
 
 pub struct MusicMetadata {
     pub buf: Vec<u8>,
+    /// (first byte, last byte, total size) for Content-Range
     pub range_size: (u64, u64, u64),
     pub content_type: &'static str,
+    pub partial: bool,
+}
+
+pub enum StreamResult {
+    Ok(MusicMetadata),
+    RangeNotSatisfiable(u64),
 }
 
 pub async fn stream_music(
     c: Client<'_>,
     id: MusicID,
     range: Option<&HeaderValue>,
-) -> Result<MusicMetadata> {
+) -> Result<StreamResult> {
     let mut source_path = None;
     {
         let tags = Tag::by_id(&c, id)?;
@@ -32,6 +39,8 @@ pub async fn stream_music(
             }
         }
     }
+    // don't hold the db connection while doing file IO
+    drop(c);
     let source_path = source_path.context("no streamable source found")?;
 
     let content_type = if source_path.ends_with("mp3") {
@@ -46,18 +55,27 @@ pub async fn stream_music(
         ""
     };
 
-    let file_path = format!("./storage/{}", source_path);
+    // tag text is user-controllable (tag create endpoint), never let it escape storage
+    let file_path = safe_join("./storage", &source_path).context("invalid source path")?;
 
     if let Some(rangev) = range {
-        let range = http_range::HttpRange::parse_bytes(rangev.as_bytes(), u32::MAX as u64)
-            .map_err(|_| anyhow!("could not decode range"))?;
-        log::info!(
-            "asked with range {:?}: {}",
-            range[0],
-            rangev.to_str().unwrap()
-        );
-        let r = range.get(0).context("no ranges")?;
-        let (buf, len) = get_file_range(file_path, (r.start, r.start + r.length)).await?;
+        let len = tokio::fs::metadata(&file_path)
+            .await
+            .context("failed reading source metadata")?
+            .len();
+        let ranges = match http_range::HttpRange::parse_bytes(rangev.as_bytes(), len) {
+            Ok(r) => r,
+            Err(http_range::HttpRangeParseError::NoOverlap) => {
+                return Ok(StreamResult::RangeNotSatisfiable(len))
+            }
+            Err(_) => bail!("could not decode range"),
+        };
+        let r = match ranges.get(0) {
+            Some(r) if r.length > 0 => r,
+            _ => return Ok(StreamResult::RangeNotSatisfiable(len)),
+        };
+        log::info!("asked with range {:?}: {:?}", r, rangev);
+        let (buf, len) = get_file_range(&file_path, (r.start, r.start + r.length)).await?;
         let range_size = (
             r.start,
             (r.start + r.length)
@@ -65,22 +83,24 @@ pub async fn stream_music(
                 .min(len.saturating_sub(1)),
             len,
         );
-        return Ok(MusicMetadata {
+        return Ok(StreamResult::Ok(MusicMetadata {
             buf,
             range_size,
             content_type,
-        });
+            partial: true,
+        }));
     }
 
-    let buf = tokio::fs::read(file_path)
+    let buf = tokio::fs::read(&file_path)
         .await
         .context("failed reading source")?;
 
     let l = buf.len() as u64;
     let range_size = (0, l.saturating_sub(1), l);
-    Ok(MusicMetadata {
+    Ok(StreamResult::Ok(MusicMetadata {
         buf,
         range_size,
         content_type,
-    })
+        partial: false,
+    }))
 }

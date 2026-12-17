@@ -39,6 +39,7 @@ impl EmbeddingReduceWorker {
 
         let transac = c.transaction()?;
         let mut all_embeddings = Tag::by_key(&transac, &TagKey::FullEmbedding)?;
+        all_embeddings.retain(|v| v.vector.is_some());
 
         let mut vectors: Vec<Vector> = all_embeddings
             .iter_mut()
@@ -114,7 +115,7 @@ pub fn pca(vectors: &mut Vec<Vector>) {
 }
 
 pub fn needs_reembed(c: &Connection) -> Result<bool> {
-    let mut stmt = c.prepare_cached("SELECT music_id as id2 FROM tags WHERE key=?1 AND 0 = (SELECT COUNT(1) FROM tags WHERE key=?2 AND music_id=id2) LIMIT 1;")?;
+    let mut stmt = c.prepare_cached("SELECT music_id as id2 FROM tags WHERE key=?1 AND vector IS NOT NULL AND 0 = (SELECT COUNT(1) FROM tags WHERE key=?2 AND music_id=id2) LIMIT 1;")?;
     let v = stmt.query_row([TagKey::FullEmbedding, TagKey::Embedding], |_| Ok(true));
 
     if let Err(rusqlite::Error::QueryReturnedNoRows) = v {

@@ -5,7 +5,7 @@ use include_dir::Dir;
 use rusqlite::{Connection, ErrorCode};
 
 fn get_migrated(pg: &Connection) -> Result<Vec<String>> {
-    let mut stmt = match pg.prepare("SELECT migration FROM sqlx_pg_migrate ORDER BY id;") {
+    let mut stmt = match pg.prepare("SELECT migration FROM sqlx_pg_migrate ORDER BY rowid;") {
         Ok(x) => x,
         Err(rusqlite::Error::SqliteFailure(sqlite_err, msg)) => {
             if sqlite_err.code == ErrorCode::Unknown

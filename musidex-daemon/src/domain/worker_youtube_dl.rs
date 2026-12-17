@@ -33,7 +33,17 @@ impl YoutubeDLWorker {
     pub async fn step(&mut self) -> Result<()> {
         let c = self.db.get().await;
         let candidate = unwrap_ret!(Self::find_candidate(&c)?, Ok(()));
-        Self::youtube_dl_work(&self.db, candidate).await?;
+        drop(c);
+        let id = candidate.0;
+        if let Err(e) = Self::youtube_dl_work(&self.db, candidate).await {
+            // mark it as errored so the same item isn't retried every 5 seconds forever
+            let c = self.db.get().await;
+            Tag::insert(
+                &c,
+                Tag::new_text(id, TagKey::YoutubeDLWorkerTreated, s!("error")),
+            )?;
+            return Err(e);
+        }
         Ok(())
     }
 

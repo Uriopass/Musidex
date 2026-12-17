@@ -30,7 +30,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use crate::utils::res_status;
+use crate::utils::{res_status, safe_join};
 use futures::FutureExt;
 use hyper::body::Bytes;
 use hyper::header::{
@@ -192,6 +192,23 @@ impl Router {
                     Box::pin(f.then(|r| async {
                         match r {
                             Ok(x) => {
+                                let is_media = x
+                                    .headers()
+                                    .get(CONTENT_TYPE)
+                                    .and_then(|v| v.to_str().ok())
+                                    .map(|v| {
+                                        v.starts_with("audio/")
+                                            || v.starts_with("image/")
+                                            || v.starts_with("video/")
+                                    })
+                                    .unwrap_or(false);
+                                if is_media
+                                    || x.status() == StatusCode::PARTIAL_CONTENT
+                                    || x.status() == StatusCode::SWITCHING_PROTOCOLS
+                                    || x.headers().contains_key(CONTENT_ENCODING)
+                                {
+                                    return Ok(x);
+                                }
                                 let (mut parts, b) = x.into_parts();
                                 let bytes = hyper::body::to_bytes(b).await?;
 
@@ -253,8 +270,10 @@ impl Handler for StaticHandle {
     ) -> Pin<Box<dyn Future<Output = Result<Response<Body>>> + Send>> {
         let url = req.params().get("fileurl").unwrap_or("index.html");
         log::info!("serving file: {}", url);
-        let mut p = self.dir_location.clone();
-        p.push(url);
+        let p = match safe_join(&self.dir_location, url) {
+            Some(p) => p,
+            None => return Box::pin(async { Ok(res_status(StatusCode::NOT_FOUND)) }),
+        };
         let should_cache = url.ends_with("jpg")
             || url.ends_with("png")
             || url.ends_with("woff2")
@@ -283,14 +302,38 @@ async fn serve_file(p: &Path) -> Result<Response<Body>> {
     let f = match tokio::fs::read(p).await {
         Ok(x) => x,
         Err(e) => {
-            if e.kind() == ErrorKind::NotFound {
+            if e.kind() == ErrorKind::NotFound || p.is_dir() {
                 return Ok(res_status(StatusCode::NOT_FOUND));
             }
             return Err(e).context("failed reading file");
         }
     };
 
-    return Ok(Response::new(Body::from(f)));
+    let mut r = Response::new(Body::from(f));
+    let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("");
+    let content_type = match ext {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript",
+        "css" => "text/css",
+        "json" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "ico" => "image/x-icon",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "ogg" => "audio/ogg",
+        "webm" => "audio/webm",
+        "woff2" => "font/woff2",
+        "wasm" => "application/wasm",
+        _ => "",
+    };
+    if !content_type.is_empty() {
+        r.headers_mut()
+            .insert(CONTENT_TYPE, HeaderValue::from_static(content_type));
+    }
+    Ok(r)
 }
 
 pub(crate) trait Handler: Send + Sync + 'static {

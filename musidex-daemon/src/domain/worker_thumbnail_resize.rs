@@ -7,7 +7,8 @@ use crate::domain::entity::{MusicID, Tag, TagKey};
 use crate::infrastructure::db::Db;
 use crate::utils::row_missing_opt;
 use image::imageops::FilterType;
-use image::{GenericImageView, ImageOutputFormat};
+use image::codecs::jpeg::JpegEncoder;
+use image::GenericImageView;
 
 pub struct SmallThumbnailWorker {
     db: Db,
@@ -40,8 +41,17 @@ impl SmallThumbnailWorker {
         let thumb = unwrap_ret!(Tag::by_id_key(&c, candidate, &TagKey::Thumbnail)?, Ok(()));
         let thumb_p = unwrap_ret!(thumb.text, Ok(()));
 
-        let buf = tokio::fs::read(format!("storage/{}", thumb_p)).await?;
-        let img = image::load_from_memory(&buf)?;
+        let img = match load_thumbnail(&thumb_p).await {
+            Ok(img) => img,
+            Err(e) => {
+                // fall back to the original so find_candidate moves on to the next one
+                Tag::insert(
+                    &c,
+                    Tag::new_text(candidate, TagKey::CompressedThumbnail, thumb_p),
+                )?;
+                return Err(e).context("failed loading thumbnail, using original");
+            }
+        };
 
         let (w, h) = img.dimensions();
         if w < 256 && h <= 256 {
@@ -59,10 +69,9 @@ impl SmallThumbnailWorker {
         let img = img.resize(256, 256, FilterType::Lanczos3);
 
         let mut buf = vec![];
-        img.write_to(
-            &mut std::io::Cursor::new(&mut buf),
-            ImageOutputFormat::Jpeg(70),
-        )?;
+        // jpeg has no alpha channel, so convert before encoding
+        img.to_rgb8()
+            .write_with_encoder(JpegEncoder::new_with_quality(&mut buf, 70))?;
         let compressedfname = format!("compressed.{}", thumb_p);
         tokio::fs::write(&format!("storage/{}", compressedfname), &buf).await?;
 
@@ -80,4 +89,10 @@ pub fn find_candidate(c: &Connection) -> Result<Option<MusicID>> {
         x.get("id2").map(MusicID).map(Some)
     });
     row_missing_opt(v).context("failed getting id")
+}
+
+async fn load_thumbnail(thumb_p: &str) -> Result<image::DynamicImage> {
+    let p = crate::utils::safe_join("storage", thumb_p).context("invalid thumbnail path")?;
+    let buf = tokio::fs::read(p).await?;
+    Ok(image::load_from_memory(&buf)?)
 }

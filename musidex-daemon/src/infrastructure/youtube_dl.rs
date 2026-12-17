@@ -1,7 +1,6 @@
 use anyhow::{Context, Result};
 use lazy_static::lazy_static;
 use nanoserde::{DeJson, DeJsonState, SerJson, SerJsonState};
-use std::io::{copy, Read};
 use std::process::{Command, Stdio};
 use std::str::Chars;
 use std::sync::Mutex;
@@ -419,19 +418,19 @@ pub async fn ytdl_run_with_args(args_in: Vec<&str>) -> Result<YoutubeDlOutput> {
         log::info!("running yt dl with args: {}", args.join(" "));
 
         let res = tokio::task::spawn_blocking(move || {
-            let mut child = Command::new("yt-dlp")
+            let child = Command::new("yt-dlp")
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .args(args)
                 .spawn()
                 .context("error starting yt-dlp, did you install it?")?;
-            // Continually read from stdout so that it does not fill up with large output and hang forever.
-            // We don't need to do this for stderr since only stdout has potentially giant JSON.
-            let mut stdout = Vec::new();
-            let child_stdout = child.stdout.take();
-            copy(&mut child_stdout.unwrap(), &mut stdout).context("error reading yt-dlp output")?;
-
-            let exit_code = child.wait().context("error while waiting for youtube-dl")?;
+            // Read stdout and stderr concurrently: a full stderr pipe (e.g. playlist runs with
+            // --ignore-errors and many dead entries) would otherwise block yt-dlp forever.
+            let output = child
+                .wait_with_output()
+                .context("error while waiting for yt-dlp")?;
+            let stdout = output.stdout;
+            let exit_code = output.status;
 
             if exit_code.success() {
                 let out = String::from_utf8_lossy(stdout.as_slice());
@@ -454,11 +453,7 @@ pub async fn ytdl_run_with_args(args_in: Vec<&str>) -> Result<YoutubeDlOutput> {
                     Ok(YoutubeDlOutput::SingleVideo(video))
                 }
             } else {
-                let mut stderr = vec![];
-                if let Some(mut reader) = child.stderr {
-                    reader.read_to_end(&mut stderr)?;
-                }
-                let stderr = String::from_utf8(stderr).unwrap_or_default();
+                let stderr = String::from_utf8_lossy(&output.stderr);
 
                 Err(anyhow!(
                     "error using yt-dlp: {} {}",

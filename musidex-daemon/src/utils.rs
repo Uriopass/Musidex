@@ -1,6 +1,6 @@
 use anyhow::Result;
 use hyper::{Body, Response, StatusCode};
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 use std::str::FromStr;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, BufReader, SeekFrom};
 
@@ -84,4 +84,25 @@ pub async fn get_file_range<P: AsRef<Path>>(
         .read_to_end(&mut buffer)
         .await?;
     Ok((buffer, tot_size))
+}
+
+/// Joins an untrusted relative path onto `base`, refusing anything that could escape it
+/// (`..`, absolute paths, drive prefixes). Returns None for such paths.
+pub fn safe_join(base: impl AsRef<Path>, untrusted: &str) -> Option<PathBuf> {
+    let mut p = base.as_ref().to_path_buf();
+    let mut pushed = false;
+    for comp in Path::new(untrusted).components() {
+        match comp {
+            Component::Normal(c) => {
+                p.push(c);
+                pushed = true;
+            }
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    if !pushed {
+        return None;
+    }
+    Some(p)
 }

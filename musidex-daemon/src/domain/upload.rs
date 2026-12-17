@@ -2,9 +2,10 @@ use crate::domain::entity::{Music, MusicID, Tag, TagKey, UserID};
 use crate::infrastructure::youtube_dl::{ytdl_run_with_args, SingleVideo, YoutubeDlOutput};
 use anyhow::{Context, Result};
 use hyper::StatusCode;
+use crate::infrastructure::db::Db;
 use rusqlite::Connection;
 
-pub async fn youtube_upload(c: &mut Connection, url: String, uid: UserID) -> Result<StatusCode> {
+pub async fn youtube_upload(db: &Db, url: String, uid: UserID) -> Result<StatusCode> {
     let metadata = ytdl_run_with_args(vec!["--no-playlist", "-J", "--", &url])
         .await
         .context("error downloading metadata")?;
@@ -12,6 +13,9 @@ pub async fn youtube_upload(c: &mut Connection, url: String, uid: UserID) -> Res
         YoutubeDlOutput::Playlist(_) => return Ok(StatusCode::BAD_REQUEST),
         YoutubeDlOutput::SingleVideo(v) => v,
     };
+    // only take a db connection once yt-dlp is done, it can take a while
+    let mut c = db.get().await;
+    let c = &mut *c;
     if let Some(mid) = id_exists(c, &v.id)? {
         let k = TagKey::UserLibrary(s!(uid));
         if Tag::has(&c, mid, &k)? {
@@ -123,7 +127,7 @@ fn guess_title(title: &str) -> (String, Option<String>) {
 }
 
 pub async fn youtube_upload_playlist(
-    c: &mut Connection,
+    db: &Db,
     url: String,
     index_start: Option<usize>,
     index_stop: Option<usize>,
@@ -163,6 +167,8 @@ pub async fn youtube_upload_playlist(
         .await
         .context("failed reading playlist metadata")?;
 
+    let mut c = db.get().await;
+    let c = &mut *c;
     match metadata {
         YoutubeDlOutput::Playlist(p) => {
             if p.entries.as_ref().map(|x| x.is_empty()).unwrap_or(true) {

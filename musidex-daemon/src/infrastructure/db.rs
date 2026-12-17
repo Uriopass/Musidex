@@ -32,7 +32,9 @@ impl Db {
         let conn = Connection::open(env_or("DB_LOCATION", s!("./storage/db.db")))
             .context("cannot open connection to sqlite db")?;
         conn.set_prepared_statement_cache_capacity(256);
-        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+        conn.execute_batch(
+            "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;",
+        )?;
         Ok(conn)
     }
 

@@ -2,7 +2,6 @@ use crate::infrastructure::db::Db;
 use crate::utils::collect_rows;
 use anyhow::{Context, Result};
 use rusqlite::Connection;
-use std::io::Read;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -35,6 +34,7 @@ impl NeuralEmbedWorker {
         if !needs_embedding(&g)? {
             return Ok(());
         }
+        drop(g);
 
         log::info!("some musics need embeddings");
 
@@ -42,11 +42,13 @@ impl NeuralEmbedWorker {
             let args = vec!["musidex-neuralembed/neuralembedv2.py"];
 
             let mut child = Command::new("python3")
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
+                // stdout prints every vector: discard it. stderr goes to our own logs.
+                // Piping without reading would block python once the pipe buffer is full.
+                .stdout(Stdio::null())
+                .stderr(Stdio::inherit())
                 .args(args)
                 .spawn()
-                .context("error starting youtube-dl, did you install it?")?;
+                .context("error starting python3, did you install it?")?;
 
             let mut exit_code = None;
             for _ in 0..5 * 60 {
@@ -60,21 +62,16 @@ impl NeuralEmbedWorker {
             if exit_code.is_none() {
                 log::error!("timeouted vectorizing... killing python");
                 child.kill().context("failed killing python")?;
+                let _ = child.wait();
                 return Ok(());
             }
 
             if exit_code.unwrap().success() {
                 Ok(())
             } else {
-                let mut stderr = vec![];
-                if let Some(mut reader) = child.stderr {
-                    reader.read_to_end(&mut stderr)?;
-                }
-                let stderr = String::from_utf8(stderr).unwrap_or_default();
                 Err(anyhow!(
-                    "error using python: code: {} stderr:\n{}",
+                    "error using python: code: {} (see stderr above)",
                     exit_code.unwrap().code().unwrap_or(1),
-                    stderr,
                 ))
             }
         })

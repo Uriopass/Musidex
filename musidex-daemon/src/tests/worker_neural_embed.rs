@@ -17,8 +17,8 @@ pub async fn test_insert_tag() -> Result<()> {
 
     assert!(needs_embedding(&c)?);
 
-    Tag::insert(&c, Tag::new_text(music, TagKey::Embedding, s!("alrite")))?;
-    Tag::insert(&c, Tag::new_text(music2, TagKey::Embedding, s!("alrite")))?;
+    Tag::insert(&c, Tag::new_text(music, TagKey::FullEmbedding, s!("alrite")))?;
+    Tag::insert(&c, Tag::new_text(music2, TagKey::FullEmbedding, s!("alrite")))?;
 
     assert!(!needs_embedding(&c)?);
 

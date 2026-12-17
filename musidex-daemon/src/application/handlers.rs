@@ -256,11 +256,8 @@ pub async fn youtube_upload(mut req: Request<Body>) -> Result<Response<Body>> {
         None => User::from_req(&req).context("no user id")?,
     };
     let db = req.state::<Db>();
-    let mut c = db.get().await;
 
-    Ok(res_status(
-        upload::youtube_upload(&mut c, b.url, uid).await?,
-    ))
+    Ok(res_status(upload::youtube_upload(db, b.url, uid).await?))
 }
 
 pub async fn youtube_upload_playlist(mut req: Request<Body>) -> Result<Response<Body>> {
@@ -275,9 +272,8 @@ pub async fn youtube_upload_playlist(mut req: Request<Body>) -> Result<Response<
     };
 
     let db = req.state::<Db>();
-    let mut c = db.get().await;
     let (status, count) =
-        upload::youtube_upload_playlist(&mut c, url, b.index_start, b.index_stop, uid).await?;
+        upload::youtube_upload_playlist(db, url, b.index_start, b.index_stop, uid).await?;
     let mut r = Response::new(Body::from(count.to_string()));
     *r.status_mut() = status;
     Ok(r)
@@ -311,7 +307,17 @@ pub async fn stream(req: Request<Body>) -> Result<Response<Body>> {
     let db = req.state::<Db>();
     let c = db.get().await;
 
-    let meta = stream::stream_music(c, id, req.headers().get(hyper::header::RANGE)).await?;
+    let meta = match stream::stream_music(c, id, req.headers().get(hyper::header::RANGE)).await? {
+        stream::StreamResult::Ok(meta) => meta,
+        stream::StreamResult::RangeNotSatisfiable(len) => {
+            let mut r = res_status(StatusCode::RANGE_NOT_SATISFIABLE);
+            r.headers_mut().insert(
+                hyper::header::CONTENT_RANGE,
+                format!("bytes */{}", len).try_into()?,
+            );
+            return Ok(r);
+        }
+    };
 
     let mut r = Response::new(Body::from(meta.buf));
 
@@ -320,7 +326,7 @@ pub async fn stream(req: Request<Body>) -> Result<Response<Body>> {
     r.headers_mut()
         .insert(hyper::header::ACCEPT_RANGES, "bytes".parse()?);
 
-    if req.headers().contains_key(hyper::header::RANGE) {
+    if meta.partial {
         r.headers_mut().insert(
             hyper::header::CONTENT_RANGE,
             format!(
@@ -335,10 +341,19 @@ pub async fn stream(req: Request<Body>) -> Result<Response<Body>> {
     Ok(r)
 }
 
+/// JSON request bodies are tiny; refuse anything bigger instead of buffering it all in RAM.
+const MAX_BODY_SIZE: usize = 4 * 1024 * 1024;
+
 pub async fn parse_body<T: DeJson>(req: &mut Request<Body>) -> Result<T> {
-    let f = hyper::body::to_bytes(req.body_mut())
-        .await
-        .context("could not decode body")?;
+    use hyper::body::HttpBody;
+    let mut f = Vec::new();
+    while let Some(chunk) = req.body_mut().data().await {
+        let chunk = chunk.context("could not decode body")?;
+        if f.len() + chunk.len() > MAX_BODY_SIZE {
+            bail!("request body too large");
+        }
+        f.extend_from_slice(&chunk);
+    }
     nanoserde::DeJson::deserialize_json(&*String::from_utf8_lossy(f.as_ref()))
         .context("could not parse body")
 }
