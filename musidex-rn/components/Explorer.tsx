@@ -13,12 +13,12 @@ import Colors from "../domain/colors";
 import Ctx from "../domain/ctx";
 import Tracklist, {NextTrackCallback} from "../common/tracklist";
 import Slider from "@react-native-community/slider";
-import {isSimilarity, MusicSelect, SortBy, sortby_kind_eq, SortByKind} from "../common/filters";
+import {isSimilarity, MusicSelect, SearchForm, SortBy, sortby_kind_eq, SortByKind} from "../common/filters";
 import {Checkbox, SearchInput} from "./Input";
-import Filters, {SimilarityParams} from "../../musidex-web/src/common/filters";
+import Filters, {SimilarityParams} from "../common/filters";
 import Thumbnail from "./Thumbnail";
 import {isMusicSynced, isThumbSynced} from "../domain/sync";
-import {Icon} from "react-native-elements";
+import Icon from "./Icon";
 import {timeFormat} from "../common/utils";
 import {SwipeListView} from "react-native-swipe-list-view";
 import API from "../common/api";
@@ -35,14 +35,14 @@ export default function Explorer() {
         filters: {...searchForm.filters, searchQry: s},
     }), [setSearchForm, searchForm]);
 
-    const setFilters = useCallback((f) => setSearchForm({...searchForm, filters: f}), [setSearchForm, searchForm]);
+    const setFilters = useCallback((f: SearchForm["filters"]) => setSearchForm({...searchForm, filters: f}), [setSearchForm, searchForm]);
     const setSimilarityParam = useCallback((s: SimilarityParams) => setSearchForm({
         ...searchForm,
         similarityParams: s,
     }), [setSearchForm, searchForm]);
 
     const curTrack: number | undefined = tracklist.last_played[tracklist.last_played.length - 1];
-    const vChange = useCallback((value) => {
+    const vChange = useCallback((value: number) => {
         setSimilarityParam({temperature: value / 100});
     }, [setSimilarityParam]);
 
@@ -201,7 +201,7 @@ function SongList(props: {
                          sortType={searchForm.sort.kind}
                          isSearching={searchForm.filters.searchQry !== ""}
         />;
-    }, [metadata, doNext, tracklist, curTrack, searchForm.sort.kind.kind, searchForm.filters.searchQry]);
+    }, [metadata, doNext, tracklist, curTrack, searchForm.sort.kind, searchForm.filters.searchQry, syncState, props.musics.scoremap]);
 
     const onScroll = (ev: any) => {
         if (ev.nativeEvent.contentOffset.y <= 0.0) {
@@ -225,7 +225,6 @@ function SongList(props: {
 
     return <>
         <SwipeListView
-            useFlatList={true}
             data={props.musics.list}
             refreshing={refreshing}
             onRefresh={() => {

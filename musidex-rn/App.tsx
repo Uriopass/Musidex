@@ -14,6 +14,7 @@ import {Image, Platform, StatusBar, View} from 'react-native';
 import useCachedResources, {DEFAULT_CAPABILITIES} from "./domain/useCachedResources";
 import Navigation from "./navigation";
 import {SafeAreaProvider} from "react-native-safe-area-context";
+import {GestureHandlerRootView} from "react-native-gesture-handler";
 import Colors from "./domain/colors";
 import useStored from "./domain/useStored";
 import {MusidexMetadata} from "./common/entity";
@@ -21,7 +22,7 @@ import API from "./common/api";
 import Ctx from "./domain/ctx";
 import {LocalSettings, newLocalSettings} from "./domain/localsettings";
 import {useMemoProv} from "./common/utils";
-import TrackPlayer, {CAPABILITY_JUMP_FORWARD} from "react-native-track-player";
+import TrackPlayer, {Capability} from "react-native-track-player";
 import useMetadata from "./domain/useMetadata";
 import {TextFg} from "./components/StyledText";
 
@@ -52,7 +53,7 @@ export default function App() {
         }
         let cap = DEFAULT_CAPABILITIES;
         if (localSettings.iosEnableJumpForward) {
-            cap = cap.concat([CAPABILITY_JUMP_FORWARD]);
+            cap = cap.concat([Capability.JumpForward]);
         }
         TrackPlayer.updateOptions({
             capabilities: cap,
@@ -66,8 +67,9 @@ export default function App() {
         </View>;
     } else {
         return (
+            <GestureHandlerRootView style={{flex: 1}}>
             <SafeAreaProvider>
-                <StatusBar barStyle="light-content" backgroundColor={Colors.bg}/>
+                <StatusBar barStyle="light-content"/>
                 <Ctx.Metadata.Provider value={metaa}>
                     <Ctx.APIUrl.Provider value={[apiURL, setAPIUrl]}>
                         <Ctx.LocalSettings.Provider value={[localSettings, setLocalSettings]}>
@@ -76,6 +78,7 @@ export default function App() {
                     </Ctx.APIUrl.Provider>
                 </Ctx.Metadata.Provider>
             </SafeAreaProvider>
+            </GestureHandlerRootView>
         );
     }
 }

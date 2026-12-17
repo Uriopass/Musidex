@@ -177,7 +177,7 @@ export const API = {
     },
 
     async restartServer(): Promise<Response> {
-        return fetch(apiURL + "/api/restart_server", {});
+        return fetch(apiURL + "/api/restart_server", {method: "POST"});
     },
 
     getStreamSrc(id: number): string {
@@ -193,9 +193,11 @@ function getRaw(url: string) {
 
         req.onload = () => {
             let resp = req.response;
-            if (resp) {
-                accept(resp);
+            if (req.status >= 400 || !resp) {
+                reject(req.status);
+                return;
             }
+            accept(resp);
         };
         req.onerror = () => {
             reject(req.status);

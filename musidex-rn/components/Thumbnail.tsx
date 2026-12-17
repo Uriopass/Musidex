@@ -4,7 +4,7 @@ import React from "react";
 import {getThumbnailPath} from "../domain/sync";
 import {Tags} from "../common/entity";
 
-export default function Thumbnail(props: { tags: Tags | undefined, local: boolean, style?: Animated.WithAnimatedObject<ImageStyle>}) {
+export default function Thumbnail(props: { tags: Tags | undefined, local: boolean, style?: Animated.AnimatedProps<{style: StyleProp<ImageStyle>}>["style"]}) {
     if (!props.tags) {
         return <></>;
     }

@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import React, {useState} from "react";
 import Colors from "../domain/colors";
-import {Icon} from "react-native-elements";
+import Icon from "./Icon";
 
 export function SearchInput(props: TextInputProps & { searchStyle?: StyleProp<TextStyle> }) {
     const {style, searchStyle, ...textprops} = props;
@@ -42,7 +42,7 @@ type CheckboxProps = {
     onChange: (newv: boolean) => void;
     style?: StyleProp<ViewStyle>,
     size?: number,
-    children?: JSX.Element;
+    children?: React.JSX.Element;
 }
 
 export function Checkbox(props: CheckboxProps) {

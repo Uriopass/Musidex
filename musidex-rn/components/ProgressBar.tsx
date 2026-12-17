@@ -3,7 +3,7 @@ import React from "react";
 import {StyleSheet, Text, View} from 'react-native';
 import {timeFormat} from "../common/utils";
 import Colors from "../domain/colors";
-import {Slider} from "react-native-elements";
+import Slider from "@react-native-community/slider";
 
 type ProgressBarProps = {
     trackLength: number,
@@ -50,8 +50,7 @@ const styles = StyleSheet.create({
         paddingTop: 16,
     },
     track: {
-        height: 2,
-        borderRadius: 1,
+        height: 30,
     },
     thumb: {
         width: 10,

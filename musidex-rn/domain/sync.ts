@@ -1,4 +1,4 @@
-import RNFetchBlob, {FetchBlobResponse} from "rn-fetch-blob";
+import RNFetchBlob from "react-native-blob-util";
 import API from "../common/api";
 import {MusidexMetadata, Tags} from "../common/entity";
 
@@ -38,15 +38,22 @@ export async function fetchThumbnail(thumbTag: string): Promise<boolean> {
     if (await RNFetchBlob.fs.exists(path)) {
         return true;
     }
-    return RNFetchBlob.config({
-        path: path + ".part",
-    }).fetch('GET', API.getAPIUrl() + "/storage/" + thumbTag)
-        .then(() => RNFetchBlob.fs.mv(path + ".part", path))
-        .then(() => true)
-        .catch((err) => {
-            console.log(err);
+    try {
+        const res = await RNFetchBlob.config({
+            path: path + ".part",
+        }).fetch('GET', API.getAPIUrl() + "/storage/" + thumbTag);
+        const code = res.info().status;
+        if (code < 200 || code >= 300) {
+            console.log("error fetching thumbnail, code is not 2xx:", code);
+            await RNFetchBlob.fs.unlink(path + ".part").catch(() => {});
             return false;
-        });
+        }
+        await RNFetchBlob.fs.mv(path + ".part", path);
+        return true;
+    } catch (err) {
+        console.log(err);
+        return false;
+    }
 }
 
 export function syncIter(metadata: MusidexMetadata, syncState: SyncState, musicsToDownload: number[]): Promise<boolean> {

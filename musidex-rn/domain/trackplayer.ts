@@ -2,7 +2,7 @@ import {Dispatch, RefObject, useEffect} from "react";
 import {NextTrackCallback, PrevTrackCallback, TrackPlayerAction} from "../common/tracklist";
 import TrackPlayer, {Event, State, Track} from "react-native-track-player";
 import API from "../common/api";
-import RNFetchBlob from "rn-fetch-blob";
+import RNFetchBlob from "react-native-blob-util";
 import {getMusicPath, getThumbnailPath} from "./sync";
 import {PositionStorage} from "./positionStorage";
 
@@ -26,36 +26,19 @@ export function newTrackPlayer(lastPosition: RefObject<PositionStorage>): Trackp
 
 export function useSetupListeners(trackplayer: Trackplayer, dispatch: Dispatch<TrackPlayerAction>, doNext: NextTrackCallback, doPrev: PrevTrackCallback) {
     useEffect(() => {
+        // Mirror the native player into React state. Play/pause can come from outside the app
+        // (notification, lock screen, headset, audio focus) and is handled natively by service.js.
         const v = TrackPlayer.addEventListener(Event.PlaybackState, (data) => {
-            let state: State = data.state;
-            let loaded = state === State.Paused || state === State.Playing || state === State.Ready;
-            if (trackplayer.loading !== loaded) {
-                trackplayer.loading = loaded;
-                dispatch({action: "audioTick"});
-            }
-            if (!loaded) {
-                return;
-            }
+            const state: State = data.state;
+            const loaded = state === State.Paused || state === State.Playing || state === State.Ready;
+            const paused = state === State.Playing ? false
+                : (state === State.Paused || state === State.Stopped || state === State.Ended) ? true
+                    : undefined;
+            dispatch({action: "nativeState", paused: paused, loading: !loaded});
         });
 
         return () => v.remove();
-    }, [trackplayer, dispatch]);
-
-    useEffect(() => {
-        const v = TrackPlayer.addEventListener(Event.RemotePlay, () => {
-            console.log("remote play", trackplayer.current);
-            doNext(trackplayer.current);
-        });
-        return () => v.remove();
-    }, [doNext, trackplayer]);
-
-    useEffect(() => {
-        const v = TrackPlayer.addEventListener(Event.RemotePause, () => {
-            console.log("remote pause", trackplayer.current);
-            doNext(trackplayer.current);
-        });
-        return () => v.remove();
-    }, [doNext, trackplayer]);
+    }, [dispatch]);
 
     useEffect(() => {
         const v = TrackPlayer.addEventListener(Event.PlaybackQueueEnded, (_) => {
@@ -138,18 +121,15 @@ export function applyTrackPlayer(trackplayer: Trackplayer, action: TrackPlayerAc
                         track.artwork = "file://" + p;
                     }
                 }
-                const q = await TrackPlayer.getQueue();
-                await TrackPlayer.add(track);
-                if (q.length > 0) {
-                    await TrackPlayer.skipToNext();
-                }
+                // load() replaces the active track, so the native queue doesn't grow forever
+                await TrackPlayer.load(track);
                 if (seekAt && duration && seekAt < duration - 60) {
                     await TrackPlayer.seekTo(seekAt);
                 }
                 await TrackPlayer.play();
                 console.log("changed song ok");
             };
-            changeSong();
+            changeSong().catch((e) => console.log("failed changing song", e));
 
             return {
                 ...trackplayer,
@@ -170,6 +150,14 @@ export function applyTrackPlayer(trackplayer: Trackplayer, action: TrackPlayerAc
             return {
                 ...trackplayer,
             };
+        case "nativeState": {
+            const paused = action.paused ?? trackplayer.paused;
+            const loading = action.loading ?? trackplayer.loading;
+            if (paused === trackplayer.paused && loading === trackplayer.loading) {
+                return trackplayer;
+            }
+            return {...trackplayer, paused, loading};
+        }
     }
     return trackplayer;
 }

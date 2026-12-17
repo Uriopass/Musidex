@@ -3,7 +3,8 @@ import {Platform, ScrollView, StyleSheet, View} from "react-native";
 import {Checkbox, SearchInput} from "./Input";
 import Ctx from "../domain/ctx";
 import useStored from "../domain/useStored";
-import {Icon} from "react-native-elements";
+import {MaterialIconsIconName} from "@react-native-vector-icons/material-icons";
+import Icon from "./Icon";
 import {TextBg, TextFg} from "./StyledText";
 import API from "../common/api";
 import Colors from "../domain/colors";
@@ -31,7 +32,7 @@ function Settings() {
 
     useEffect(testConnectivity, [apiUrl]);
 
-    let icon = "";
+    let icon: MaterialIconsIconName | "" = "";
     let message = "";
     let color = "";
 
@@ -93,7 +94,7 @@ export type DownloadUsersListProps = {
     metadata: MusidexMetadata,
 }
 
-function DownloadUsersList(props: DownloadUsersListProps): JSX.Element {
+function DownloadUsersList(props: DownloadUsersListProps): React.JSX.Element {
     return <>
         <TextBg style={{paddingTop: 10, paddingLeft: 3}}>Users to download:</TextBg>
         {

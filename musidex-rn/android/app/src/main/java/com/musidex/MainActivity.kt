@@ -3,12 +3,11 @@ package com.musidex
 import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
-import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
 
-    // react-native-screens override
+    // react-native-screens: don't restore fragments after the process is killed
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(null)
     }
@@ -19,10 +18,6 @@ class MainActivity : ReactActivity() {
      */
     override fun getMainComponentName(): String = "Musidex"
 
-    /**
-     * Returns the instance of the [ReactActivityDelegate]. We use [DefaultReactActivityDelegate]
-     * which allows you to enable New Architecture with a single boolean flags [fabricEnabled]
-     */
     override fun createReactActivityDelegate(): ReactActivityDelegate =
-        DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
+        DefaultReactActivityDelegate(this, mainComponentName)
 }

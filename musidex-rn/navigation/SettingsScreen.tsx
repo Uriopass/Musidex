@@ -1,5 +1,6 @@
 import * as React from 'react';
-import {SafeAreaView, StyleSheet} from "react-native";
+import {StyleSheet} from "react-native";
+import {SafeAreaView} from "react-native-safe-area-context";
 import SmallPlayer from "../components/SmallPlayer";
 import Colors from "../domain/colors";
 import Settings from "../components/Settings";

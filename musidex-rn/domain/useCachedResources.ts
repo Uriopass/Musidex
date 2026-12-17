@@ -17,7 +17,7 @@ export default function useCachedResources() {
     React.useEffect(() => {
         async function loadResourcesAndDataAsync() {
             try {
-                await TrackPlayer.setupPlayer({iosCategory: IOSCategory.Playback, minBuffer: 5, maxBuffer: 10});
+                await TrackPlayer.setupPlayer({iosCategory: IOSCategory.Playback, minBuffer: 5, maxBuffer: 10, autoHandleInterruptions: true});
 
                 let cap = DEFAULT_CAPABILITIES;
 

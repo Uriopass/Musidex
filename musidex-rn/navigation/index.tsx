@@ -29,7 +29,7 @@ import {Mutex} from 'async-mutex';
 import {useMemoProv} from "../common/utils";
 import TrackPlayer from "react-native-track-player";
 import {TextFg} from "../components/StyledText";
-import {Icon} from "react-native-elements";
+import Icon from "../components/Icon";
 import {LocalSettings} from "../domain/localsettings";
 import {PositionStorage} from "../domain/positionStorage";
 import {NavigationContainer} from "@react-navigation/native";
@@ -72,7 +72,7 @@ function RootNavigator() {
         }
         let update = async () => {
             const pos = await TrackPlayer.getPosition();
-            const lastid = parseInt(await TrackPlayer.getCurrentTrack());
+            const lastid = parseInt((await TrackPlayer.getActiveTrack())?.id ?? "", 10);
             if (pos === 0 || isNaN(lastid)) {
                 timeout.t = setTimeout(update, 5000);
                 return;
@@ -198,7 +198,8 @@ function RootNavigator() {
                 curTimeout = setTimeout(f, 30000);
                 return;
             }
-            curTimeout = setTimeout(f, 50);
+            // new object so consumers re-render; this effect then re-runs and continues the sync
+            setSyncState({...syncState});
         };
         f();
         return () => {

@@ -2,7 +2,7 @@ import React, {useContext, useEffect, useRef, useState} from "react";
 import Ctx from "../domain/ctx";
 import {Animated, Easing, StyleSheet, TouchableOpacity, View} from "react-native";
 import {TextBg, TextFg, TextFgGray} from "./StyledText";
-import {Icon} from "react-native-elements";
+import Icon from "./Icon";
 import {getTags} from "../common/entity";
 import Thumbnail from "./Thumbnail";
 import {isThumbSynced} from "../domain/sync";

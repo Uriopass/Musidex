@@ -1,5 +1,5 @@
 import {emptyMetadata, makeRawMeta, MusidexMetadata, newMetadata} from "../common/entity";
-import RNFetchBlob from "rn-fetch-blob";
+import RNFetchBlob from "react-native-blob-util";
 import {useCallback, useEffect, useState} from "react";
 import {RawMusidexMetadata} from "../common/api";
 

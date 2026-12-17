@@ -7,6 +7,7 @@ export type TrackPlayerAction =
     { action: "play", id: number, tags?: Tags, seek?: number, force: boolean }
     | { action: "pause", pauseAtEnd?: boolean }
     | { action: "audioTick" }
+    | { action: "nativeState", paused?: boolean, loading?: boolean }
     | { action: "setTime", time: number }
     | { action: "loop", shouldLoop: boolean }
     | { action: "reset" }
@@ -60,7 +61,7 @@ export function useNextTrackCallback(curlist: Tracklist, setList: (newv: Trackli
         }
 
         if (id !== list.last_played[list.last_played.length - 1]) {
-            list.last_played.push(id);
+            list.last_played = [...list.last_played, id];
             if (list.last_played.length > list.last_played_maxsize) {
                 list.last_played = list.last_played.slice(1);
             }
@@ -83,7 +84,7 @@ export function usePrevTrackCallback(curlist: Tracklist, setList: (newv: Trackli
         const list = {
             ...curlist,
         };
-        list.last_played.pop();
+        list.last_played = list.last_played.slice(0, -1);
         setList(list);
         let last = list.last_played[list.last_played.length - 1];
         if (last === undefined) {
