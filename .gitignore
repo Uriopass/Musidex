@@ -7,3 +7,4 @@ mdx-daemon
 *.pyc
 backup*
 venv
+__pycache__/

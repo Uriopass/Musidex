@@ -6,3 +6,5 @@ musidex-rn/android/app/build
 musidex-web/node_modules
 storage
 web
+musidex-web/build
+musidex-browser-extension/node_modules

@@ -70,8 +70,10 @@ or run them yourself with an explanation.
 [Youtube-dl](https://github.com/yt-dlp/yt-dlp/wiki/Installation#with-pip) to add music from youtube URLs.
 
 ```bash
-python3 -m pip install -U yt-dlp
+python3 -m pip install -U "yt-dlp[default]"
 ```
+
+YouTube downloads also need a JavaScript runtime for yt-dlp, such as [Deno](https://docs.deno.com/runtime/getting_started/installation/).
 
 Ffmpeg so that the downloaded audio files are converted to more friendly formats. (as advised by youtube-dl).  
 Npm for the frontend.  
