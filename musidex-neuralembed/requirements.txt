@@ -1,4 +1,6 @@
-numba==0.59.0
-numpy==1.26.4
-librosa==0.10.1
-tensorflow-cpu==2.15.0
+# Upgraded musicnn (see musicnn/): no librosa/resampy, works with numpy 2 and current TensorFlow.
+# The embedder also needs ffmpeg/ffprobe on PATH.
+tensorflow-cpu==2.22.0; sys_platform == "linux" and platform_machine == "x86_64"
+tensorflow==2.22.0; sys_platform != "linux" or platform_machine != "x86_64"
+numpy==2.5.5
+numba==0.68.1

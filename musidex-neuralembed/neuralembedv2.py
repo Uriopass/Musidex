@@ -1,33 +1,36 @@
-from extractor import extractor
-import sqlite3 as sqlite
-import numpy as np
+import os
 import struct
+import sqlite3 as sqlite
+import sys
+import traceback
 
-conn = sqlite.connect("storage/db.db")
+import musicnn
+
+conn = sqlite.connect(os.environ.get("DB_LOCATION", "storage/db.db"), timeout=30)
 
 conn.execute("PRAGMA foreign_keys = ON;")
-#conn.execute("DELETE FROM tags WHERE key='full_embedding'")
 conn.commit()
+
 
 def has_embedding(id):
     cur = conn.cursor()
     cur.execute("SELECT COUNT(1) FROM tags WHERE music_id=? AND key='full_embedding';", (id,))
     return cur.fetchone()[0] == 1
 
+
 def is_too_long(id):
     cur = conn.cursor()
     cur.execute("SELECT COUNT(1) FROM tags WHERE music_id=? AND key='duration' AND integer>30*60;", (id,))
     return cur.fetchone()[0] == 1
 
-names = []
-ids = []
 
 def vecToBlob(v):
-    tot = bytearray()
-    for val in v:
-        ba = bytearray(struct.pack("f", val))
-        tot.extend(ba)
-    return tot
+    # native-endian float32, what the daemon reads back (f32::from_ne_bytes)
+    return b"".join(struct.pack("f", val) for val in v)
+
+
+names = []
+ids = []
 
 for tag in conn.execute("SELECT * FROM tags WHERE key='local_mp3';"):
     id = tag[0]
@@ -36,15 +39,20 @@ for tag in conn.execute("SELECT * FROM tags WHERE key='local_mp3';"):
         continue
     if is_too_long(id):
         continue
-    names.append("storage/"+str(value))
+    names.append("storage/" + str(value))
     ids.append(id)
 
 for id, name in zip(ids, names):
-    (taggram, labels, features) = next(extractor([name], model="MTT_musicnn"))
-    vector = np.mean(features["penultimate"], axis=0)
-    blob = vecToBlob(vector)
+    try:
+        blob = vecToBlob(musicnn.embed(name))
+    except Exception:
+        # Mark the song as done with no vector, otherwise one undecodable file makes the
+        # daemon relaunch this script (and TensorFlow) every few seconds forever.
+        print("failed computing embedding for", id, name, file=sys.stderr)
+        traceback.print_exc()
+        blob = None
 
-    print("inserting embedding for", id, name, vector)
+    print("inserting embedding for", id, name)
     conn.execute("INSERT INTO tags (music_id, key, vector) VALUES (?, 'full_embedding', ?);", (id, blob))
     conn.commit()
 
