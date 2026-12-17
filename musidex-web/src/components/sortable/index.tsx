@@ -71,9 +71,9 @@ export class SortableFixedSizeList extends React.Component<
     Props<FixedSizeListProps>,
     State
 > {
-    dragRef: RefObject<HTMLElement> = createRef();
-    dropZoneRef: RefObject<HTMLDivElement> = createRef();
-    listRef: RefObject<ScrollCompatibleList> = createRef();
+    dragRef: RefObject<HTMLElement | null> = createRef();
+    dropZoneRef: RefObject<HTMLDivElement | null> = createRef();
+    listRef: RefObject<ScrollCompatibleList | null> = createRef();
 
     startClientY: number = 0;
     startDragObjOffsetY: number = 0;
@@ -326,7 +326,7 @@ export class SortableFixedSizeList extends React.Component<
     renderInnerElement() {
         const InnerElement = this.props.innerElementType;
 
-        return React.forwardRef(({children, ...rest}, ref: Ref<any>) => {
+        return React.forwardRef<any, { children?: React.ReactNode }>(({children, ...rest}, ref: Ref<any>) => {
             const inner = (
                 <React.Fragment>
                     {children}

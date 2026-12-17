@@ -66,16 +66,18 @@ export const LoadBeforeApp = () => {
 const App = (props: { syncProblem: boolean }) => {
     const [meta,] = useContext(MetadataCtx);
     const [userStr, setUserStr] = useCookie("cur_user", undefined);
-    const user = parseInt(userStr || "undefined") || undefined;
+    const parsedUser = parseInt(userStr ?? "");
+    const user = Number.isNaN(parsedUser) ? undefined : parsedUser;
     const setUser = useCallback((v: number) => setUserStr(v.toString()), [setUserStr]);
-    const _sform = useLocalStorage<SearchForm>("searchform_v2", newSearchForm(user), {syncData: false});
+    // use-local-storage v3 types its setter as accepting undefined; with syncData=false the value is never undefined
+    const _sform = useLocalStorage<SearchForm>("searchform_v2", newSearchForm(user), {syncData: false}) as [SearchForm, Setter<SearchForm>];
     const [sform, setSform] = _sform;
     const [volume, setVolume] = useLocalStorage("volume", 1, {syncData: false});
     const tp = useReducer(applyTrackPlayer, newTrackPlayer());
     const [trackplayer, dispatchPlayer] = tp;
     const [curPage, setCurPage] = usePage();
     const [list, setList] = useState<Tracklist>(emptyTracklist());
-    const editableSt = useLocalStorage<boolean>("editable", false, {syncData: false});
+    const editableSt = useLocalStorage<boolean>("editable", false, {syncData: false}) as [boolean, Setter<boolean>];
     const selectedMusics = useMusicSelect(meta, sform, list);
     const doNext = useNextTrackCallback(list, setList, dispatchPlayer, meta, sform, selectedMusics);
     const doPrev = usePrevTrackCallback(list, setList, dispatchPlayer, meta);
@@ -110,8 +112,12 @@ const App = (props: { syncProblem: boolean }) => {
     useEffect(() => {
         if (user === undefined || !meta.users.some((u) => u.id === user)) {
             const u = firstUser(meta);
-            if (u !== undefined) {
+            // guard: only write when something actually changes, otherwise a user that never
+            // becomes valid would make this effect call setSform on every render (render loop)
+            if (u !== undefined && u !== user) {
                 setUser(u);
+            }
+            if (u !== undefined && sform.filters.user !== u) {
                 setSform({
                     ...sform,
                     filters: {

@@ -1,6 +1,7 @@
 import './submit.css'
 import TextInput from "../components/input";
 import {useRef, useState} from "react";
+import type {JSX} from "react";
 import {MaterialIcon} from "../components/utils";
 import API from "../common/api";
 

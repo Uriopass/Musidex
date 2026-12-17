@@ -130,10 +130,10 @@ export const useCookie = (key: string, initialValue?: string): [string | undefin
         return getCookie(key, initialValue);
     });
 
-    const updateItem = (value: string, options?: cookieOptions) => {
+    const updateItem = useCallback((value: string, options?: cookieOptions) => {
         setItem(value);
         setCookie(key, value, options);
-    };
+    }, [key]);
 
     return [item, updateItem];
 }

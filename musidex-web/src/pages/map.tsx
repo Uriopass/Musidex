@@ -9,8 +9,12 @@ import {NextTrackCallback} from "../common/tracklist";
 import {Tag} from "../common/entity";
 import {SearchFormCtx, TracklistCtx} from "../App";
 import Filters, {applyFilters} from "../common/filters";
-import {OrbitControls} from "three/examples/jsm/controls/OrbitControls";
+import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
 import {run_tsne} from '@uriopass/tsne-wasm';
+
+// three r152+ enables color management and sRGB output by default, and r155+ uses physically based
+// light units. Keep the pre-upgrade look: colors used as-is, linear output, legacy light intensity (x PI).
+THREE.ColorManagement.enabled = false;
 
 type MusicMapProps = {
     doNext: NextTrackCallback;
@@ -28,7 +32,7 @@ type GfxContext = {
 let moved = false;
 let leftClicked = false;
 
-function MusicMap(props: MusicMapProps): JSX.Element {
+function MusicMap(props: MusicMapProps): React.JSX.Element {
     const [realMetadata] = useContext(MetadataCtx);
     const list = useContext(TracklistCtx);
     const [metadata, setMetadata] = useState(realMetadata);
@@ -77,14 +81,14 @@ function MusicMap(props: MusicMapProps): JSX.Element {
                     avg = vv.slice();
                 } else {
                     for (let i = 0; i < vv.length; i++) {
-                        avg[i] += vv[i] ?? 0;
+                        avg[i] = (avg[i] ?? 0) + (vv[i] ?? 0);
                     }
                 }
                 embeddings.push(vv);
             }
 
             for (let i = 0; i < avg.length; i++) {
-                avg[i] /= metadata.embeddings.size;
+                avg[i] = (avg[i] ?? 0) / metadata.embeddings.size;
             }
 
             const pca = new PCA(embeddings);
@@ -101,7 +105,7 @@ function MusicMap(props: MusicMapProps): JSX.Element {
             for (let v of embeddings) {
                 let vv = v.slice();
                 for (let i = 0; i < vv.length; i++) {
-                    vv[i] -= avg[i] ?? 0;
+                    vv[i] = (vv[i] ?? 0) - (avg[i] ?? 0);
                 }
                 projected.push([dotn(vv, v1) / l1, dotn(vv, v2) / l2, dotn(vv, v3) / l3, mids[idx] ?? -1]);
                 idx++;
@@ -143,6 +147,12 @@ function MusicMap(props: MusicMapProps): JSX.Element {
         // eslint-disable-next-line
     }, [metadata, algorithm]);
 
+    // projectedAll only covers musics that have an embedding, in embeddings-map order,
+    // so it must be looked up by music id and never by index into metadata.musics
+    const projectedById: Map<number, [number, number, number, number]> = useMemo(() => {
+        return new Map(projectedAll.map((v) => [v[3], v]));
+    }, [projectedAll]);
+
     const [projected, projectedDisabled]: [[number, number, number, number][], [number, number, number][]] = useMemo(() => {
         const musics = applyFilters(searchForm.filters, metadata);
 
@@ -152,7 +162,11 @@ function MusicMap(props: MusicMapProps): JSX.Element {
         const projectedDisabled: [number, number, number][] = [];
         for (let i = 0; i < metadata.musics.length; i++) {
             const mid = metadata.musics[i] ?? -1;
-            let v = projectedAll[i] || [0, 0, 0];
+            const v = projectedById.get(mid);
+            if (v === undefined) {
+                // no embedding (yet) for this music: it has no position on the map
+                continue;
+            }
             if (musicSet.has(mid)) {
                 projected.push([v[0], v[1], v[2], mid]);
             } else {
@@ -160,7 +174,7 @@ function MusicMap(props: MusicMapProps): JSX.Element {
             }
         }
         return [projected, projectedDisabled];
-    }, [projectedAll, metadata, searchForm.filters])
+    }, [projectedById, metadata, searchForm.filters])
 
     useEffect(() => {
         if (rootdiv.current === null) {
@@ -176,10 +190,11 @@ function MusicMap(props: MusicMapProps): JSX.Element {
 
         camera.position.z = 5;
         const renderer = new THREE.WebGLRenderer({antialias: true});
+        renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
         renderer.setSize(w, h);
         renderer.setClearColor("#09090b");
 
-        const directionalLight = new THREE.HemisphereLight("#ffffff", "#342727", 1);
+        const directionalLight = new THREE.HemisphereLight("#ffffff", "#342727", Math.PI);
         directionalLight.position.set(0.5, 0.5, 1);
         scene.add(directionalLight);
         const controls = new OrbitControls(camera, renderer.domElement);
@@ -212,8 +227,10 @@ function MusicMap(props: MusicMapProps): JSX.Element {
                 cancelAnimationFrame(handle.h);
             }
             cur.removeChild(child);
+            controls.dispose();
             scene.clear();
             renderer.dispose();
+            renderer.forceContextLoss();
         }
     }, [updateGfxInit, _3d])
 
@@ -263,6 +280,11 @@ function MusicMap(props: MusicMapProps): JSX.Element {
         return () => {
             circles.removeFromParent();
             circlesDisabled.removeFromParent();
+            circles.dispose();
+            circlesDisabled.dispose();
+            geometry.dispose();
+            material.dispose();
+            materialDisabled.dispose();
         }
 // eslint-disable-next-line
     }, [gfxinit, projected, projectedDisabled]);
@@ -308,6 +330,10 @@ function MusicMap(props: MusicMapProps): JSX.Element {
         return () => {
             meshmouse.removeFromParent();
             meshcurplaying.removeFromParent();
+            geometrymouse.dispose();
+            materialmouse.dispose();
+            geometrycurplaying.dispose();
+            materialcurplaying.dispose();
         }
     }, [gfxinit]);
 
@@ -325,17 +351,14 @@ function MusicMap(props: MusicMapProps): JSX.Element {
             return;
         }
         const playing = list.last_played[list.last_played.length - 1];
-        for (const i of projectedAll.keys()) {
-            const v = projectedAll[i] as [number, number, number, number];
-            if (v[3] === playing) {
-                gfx.curplaying.position.x = v[0];
-                gfx.curplaying.position.y = v[1];
-                gfx.curplaying.position.z = _3d ? v[2] : 1.1;
-                gfx.curplaying.visible = true;
-                break;
-            }
+        const v = playing === undefined ? undefined : projectedById.get(playing);
+        if (v !== undefined) {
+            gfx.curplaying.position.x = v[0];
+            gfx.curplaying.position.y = v[1];
+            gfx.curplaying.position.z = _3d ? v[2] : 1.1;
+            gfx.curplaying.visible = true;
         }
-    }, [list, gfxinit, gfxr?.current?.curplaying, projectedAll, _3d])
+    }, [list, gfxinit, gfxr?.current?.curplaying, projectedById, _3d])
 
     const onMouseMove = (ev: React.MouseEvent) => {
         moved = true;

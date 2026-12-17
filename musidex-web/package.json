@@ -2,69 +2,36 @@
   "name": "musidex-web",
   "version": "0.1.0",
   "private": true,
-  "dependencies": {
-    "@craco/craco": "^6.3.0",
-    "@testing-library/react": "^11.2.7",
-    "@testing-library/user-event": "^12.8.3",
-    "@uriopass/nosleep.js": "^0.12.1",
-    "@uriopass/tsne-wasm": "^0.1.0",
-    "fuse.js": "^6.4.6",
-    "ml-pca": "^4.0.2",
-    "pako": "^2.0.4",
-    "react": "^17.0.2",
-    "react-dom": "^17.0.2",
-    "react-error-boundary": "^3.1.4",
-    "react-scripts": "4.0.3",
-    "react-virtualized-auto-sizer": "^1.0.6",
-    "react-window": "^1.8.6",
-    "reconnecting-websocket": "^4.4.0",
-    "three": "^0.135.0",
-    "typescript": "^4.3.5",
-    "use-local-storage": "^2.2.3",
-    "web-vitals": "^1.1.2"
-  },
   "scripts": {
-    "start": "craco start",
-    "build": "craco build",
-    "test": "craco test",
-    "eject": "react-scripts eject"
+    "start": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
   },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ],
-    "rules": {
-      "react-hooks/exhaustive-deps": [
-        "warn",
-        {
-          "additionalHooks": "useDebouncedEffect"
-        }
-      ]
-    }
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not ie >0",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
+  "dependencies": {
+    "@uriopass/nosleep.js": "^0.12.2",
+    "@uriopass/tsne-wasm": "^0.1.0",
+    "fuse.js": "^6.6.2",
+    "ml-pca": "^4.1.1",
+    "pako": "^2.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-error-boundary": "^6.1.7",
+    "react-virtualized-auto-sizer": "^2.0.4",
+    "react-window": "^1.8.11",
+    "reconnecting-websocket": "^4.4.0",
+    "three": "^0.187.0",
+    "use-local-storage": "^3.0.0"
   },
   "devDependencies": {
-    "@types/node": "^12.20.19",
-    "@types/pako": "^1.0.2",
-    "@types/react": "^17.0.18",
-    "@types/react-dom": "^17.0.9",
-    "@types/react-virtualized-auto-sizer": "^1.0.1",
-    "@types/react-window": "^1.8.5",
-    "@types/three": "^0.135.0",
-    "@types/wicg-mediasession": "^1.1.2",
-    "http-proxy-middleware": "^2.0.1"
+    "@types/pako": "^2.0.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/react-window": "^1.8.8",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vite-plugin-wasm": "^3.6.0"
   }
 }

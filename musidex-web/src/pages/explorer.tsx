@@ -12,7 +12,7 @@ import {SearchFormCtx, SelectedMusicsCtx, TracklistCtx} from "../App";
 import {clamp, prng, timeFormat, useDebouncedEffect, useUpdate} from "../common/utils";
 import noCoverImg from "../no_cover.jpg";
 import {enableNoSleep} from "../index";
-import AutoSizer from "react-virtualized-auto-sizer";
+import {AutoSizer} from "react-virtualized-auto-sizer";
 import {ChildrenProps, SortableFixedSizeList} from "../components/sortable";
 
 export interface ExplorerProps extends PageProps {
@@ -190,8 +190,11 @@ const Explorer = React.memo((props: ExplorerProps) => {
                     <span>Regex is invalid: {"" + isRegexpInvalid}</span>}
             </div>
             <div className="explorer-musics">
-                <AutoSizer>
-                    {({height, width}) => {
+                {/* zero-size wrapper like AutoSizer v1, so the list never feeds back into the flex parent's size */}
+                <AutoSizer style={{overflow: "visible", width: 0, height: 0}} renderProp={({height, width}) => {
+                        if (height === undefined || width === undefined) {
+                            return null;
+                        }
                         return <SortableFixedSizeList height={height}
                                                       width={width}
                                                       itemCount={toShow.list.length}
@@ -202,8 +205,7 @@ const Explorer = React.memo((props: ExplorerProps) => {
                             {Row}
                         </SortableFixedSizeList>;
                     }
-                    }
-                </AutoSizer>
+                }/>
             </div>
         </div>
     )
@@ -547,7 +549,7 @@ export const SongElem = React.memo((props: SongElemProps) => {
 export const AddTag = (props: {
     onAdd: (tag: string) => void;
     metadata: MusidexMetadata;
-}): JSX.Element => {
+}): React.JSX.Element => {
     const [text, setText] = useState("");
 
     const onAdd = useCallback((val?: string) => {
