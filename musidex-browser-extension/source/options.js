@@ -39,7 +39,12 @@ function onInputChange() {
         check.style.color = "gray";
         check.innerText = "Checking...";
         let url = parseURL(v.value);
-        fetch(url + "/api/metadata_extension").then((resp) => {
+        hasAccess(url).then((granted) => {
+            if (!granted) {
+                throw "No access to " + url + ", click Connect";
+            }
+            return fetch(url + "/api/metadata_extension");
+        }).then((resp) => {
             if (_glob !== glob) {
                 return;
             }
@@ -67,6 +72,33 @@ function onInputChange() {
 }
 
 document.getElementById("apiURL").addEventListener('input', onInputChange);
+
+function originPattern(url) {
+    try {
+        return new URL(url).origin + "/*";
+    } catch (e) {
+        return undefined;
+    }
+}
+
+// Host access is only asked for the user's own server, not every site.
+function hasAccess(url) {
+    const origin = originPattern(url);
+    if (!origin) {
+        return Promise.resolve(false);
+    }
+    return chrome.permissions.contains({origins: [origin]});
+}
+
+document.getElementById("connect").addEventListener('click', () => {
+    const v = document.getElementById("apiURL");
+    const origin = originPattern(parseURL(v.value));
+    if (!origin) {
+        return;
+    }
+    // must be called from a user gesture
+    chrome.permissions.request({origins: [origin]}).then(() => onInputChange());
+});
 
 function renderUsers(meta) {
     let udiv = document.getElementById("users");

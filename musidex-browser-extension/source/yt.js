@@ -33,13 +33,16 @@ function youtubeUpload(url) {
     }
     let micon = document.getElementById("musidexMusicIcon");
     micon.setAttribute('fill', "#959595");
-    return fetch(apiURL + "/api/youtube_upload", {
-        method: "post",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({url: url, uid: selectedUser.id}),
+    return chrome.runtime.sendMessage({
+        type: "youtubeUpload",
+        apiURL: apiURL,
+        url: url,
+        uid: selectedUser.id,
     }).then((resp) => {
-        if(!resp.ok && resp.status !== 409) {
+        if (!resp || !resp.ok) {
+            console.log("musidex upload failed", resp);
             micon.setAttribute('fill', "#ce3d3d");
+            return;
         }
         micon.setAttribute('fill', "#71c771");
     }).catch((e) => {

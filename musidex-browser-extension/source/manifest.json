@@ -1,21 +1,28 @@
 {
 	"name": "Musidex YT Fetch",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Upload song to playlist directly from youtube",
 	"homepage_url": "https://github.com/Uriopass/Musidex",
-	"manifest_version": 2,
-	"minimum_chrome_version": "74",
+	"manifest_version": 3,
+	"minimum_chrome_version": "121",
 	"icons": {
 		"128": "icon.png"
 	},
 	"permissions": [
-		"storage",
-		"<all_urls>"
+		"storage"
 	],
-	"browser_action": {
+	"optional_host_permissions": [
+		"http://*/*",
+		"https://*/*"
+	],
+	"action": {
 		"default_icon": "icon.png",
 		"default_title": "Musidex YT Fetch",
 		"default_popup": "options.html"
+	},
+	"background": {
+		"service_worker": "background.js",
+		"type": "module"
 	},
 	"content_scripts": [
 		{
